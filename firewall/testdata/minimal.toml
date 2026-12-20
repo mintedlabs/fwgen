@@ -1,0 +1,3 @@
+# The smallest valid file: ICMP has no default, so it is the one required key. Everything
+# else arriving is dropped, and nothing is forwarded.
+icmp = "all"

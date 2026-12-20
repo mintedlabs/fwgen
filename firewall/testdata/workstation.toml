@@ -1,0 +1,29 @@
+# A laptop on a home network: its address comes by DHCP, and it narrows ICMP to what ufw
+# accepted.
+dhcp = true
+icmp = "ufw"
+
+# SSH from any source: rate-limited per source automatically (5 new connections, then 10
+# a minute), since the rule names no source.
+[[input]]
+proto = "tcp"
+ports = [22]
+
+# mDNS on the wired interface, both families.
+[[input]]
+in = "eth0"
+to = ["224.0.0.251"]
+proto = "udp"
+ports = [5353]
+
+[[input]]
+in = "eth0"
+to = ["ff02::fb"]
+proto = "udp"
+ports = [5353]
+
+# A development server, from the home network only.
+[[input]]
+from = ["192.168.1.0/24"]
+proto = "tcp"
+ports = [8080, 3000]

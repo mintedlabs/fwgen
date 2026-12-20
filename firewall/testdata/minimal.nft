@@ -1,0 +1,32 @@
+destroy table inet host
+
+table inet host {
+	chain input {
+		type filter hook input priority filter; policy drop;
+		iif "lo" accept
+		ct state established,related accept
+		ct state invalid drop
+		meta l4proto { icmp, ipv6-icmp } accept
+		jump allow
+		limit rate 3/minute burst 10 packets log prefix "nft host drop: " level info
+	}
+
+	chain allow {
+	}
+
+	chain forward {
+		type filter hook forward priority filter; policy accept;
+		jump forward_allow
+	}
+
+	chain forward_allow {
+		ct state established,related accept
+		icmp type { destination-unreachable, source-quench, echo-request, time-exceeded, parameter-problem } accept
+		jump route_allow
+		limit rate 3/minute burst 10 packets log prefix "nft host forward drop: " level info
+		drop
+	}
+
+	chain route_allow {
+	}
+}

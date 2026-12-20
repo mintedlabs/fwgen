@@ -1,0 +1,37 @@
+# A public web server with static addresses.
+icmp = "all"
+
+# HTTP and HTTPS from anywhere.
+[[input]]
+proto = "tcp"
+ports = [443, 80]
+
+# HTTP/3, with a per-source limit on new flows.
+[[input]]
+proto = "udp"
+ports = [443]
+limit = { rate = "50/second", burst = 100 }
+
+# SSH from the operators' addresses only: listed sources get no automatic limit.
+[[input]]
+from = ["203.0.113.0/24", "198.51.100.7"]
+proto = "tcp"
+ports = [22]
+
+[[input]]
+from = ["2001:db8:1::/48"]
+proto = "tcp"
+ports = [22]
+
+# Monitoring from a range of collectors, on both TCP and UDP.
+[[input]]
+from = ["198.51.100.20-198.51.100.29"]
+proto = "tcp+udp"
+ports = [9100]
+
+# SMTP submission over IPv6, to one address, limited per source by the hour.
+[[input]]
+to = ["2001:db8:2::25"]
+proto = "tcp"
+ports = [587]
+limit = { rate = "20/hour", burst = 10 }

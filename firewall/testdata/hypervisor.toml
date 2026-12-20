@@ -1,0 +1,71 @@
+# A virtual machine host: its VMs sit on a NAT bridge br0 (10.0.1.0/24) that another
+# tool masquerades, and the host's uplink is eth0.
+icmp = "ufw"
+
+# SSH to the host from any source, under the automatic limit.
+[[input]]
+in = "eth0"
+proto = "tcp"
+ports = [22]
+
+# DHCP and DNS for the VMs, from the bridge only.
+[[input]]
+in = "br0"
+proto = "udp"
+ports = [67]
+
+[[input]]
+in = "br0"
+from = ["10.0.1.0/24"]
+proto = "tcp+udp"
+ports = [53]
+
+# The hypervisor's API, from the management network over both families.
+[[input]]
+from = ["192.168.1.0/24"]
+proto = "tcp"
+ports = [8443]
+
+[[input]]
+from = ["2001:db8:20::/64"]
+proto = "tcp"
+ports = [8443]
+
+# A web VM takes HTTPS from the Internet, and another VM reaches the web VM.
+[[route]]
+in = "eth0"
+out = "br0"
+to = ["10.0.1.10"]
+proto = "tcp"
+ports = [443]
+
+[[route]]
+in = "br0"
+out = "br0"
+from = ["10.0.1.11"]
+to = ["10.0.1.10"]
+proto = "tcp"
+ports = [5432]
+
+# The VMs go out to the Internet.
+[[route]]
+in = "br0"
+out = "eth0"
+from = ["10.0.1.0/24"]
+
+# The web VM reaches the management network with its own address, not the host's: the
+# masquerade the other tool keeps for br0 would rewrite it.
+[[route]]
+in = "br0"
+out = "eth1"
+from = ["10.0.1.10"]
+to = ["192.168.1.0/24"]
+
+[[keep_source]]
+from = "10.0.1.10"
+to = ["192.168.1.0/24"]
+
+[[keep_source]]
+from = "10.0.1.11"
+to = ["192.168.1.5", "192.168.1.7"]
+out = "eth1"

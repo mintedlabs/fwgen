@@ -1,0 +1,109 @@
+# A WireGuard gateway in front of a private network: peers on wg0 (192.168.1.0/24) reach
+# services on the LAN (eth1, 10.0.0.0/24), and the LAN reaches the Internet on eth0.
+icmp = "all"
+clamp_mss = true
+
+# WireGuard from anywhere, limited per source.
+[[input]]
+in = "eth0"
+proto = "udp"
+ports = [51820]
+limit = { rate = "10/second", burst = 20 }
+
+# SSH from any source on the tunnel, under the automatic limit.
+[[input]]
+in = "wg0"
+proto = "tcp"
+ports = [22]
+
+# keepalived's adverts from the LAN's routers.
+[[input]]
+in = "eth1"
+from = ["10.0.0.3", "10.0.0.2"]
+proto = "vrrp"
+
+# The LAN goes out to the Internet.
+[[route]]
+in = "eth1"
+out = "eth0"
+from = ["10.0.0.0/24"]
+
+# Tunnel peers reach the resolver and the LAN's web servers.
+[[route]]
+in = "wg0"
+out = "eth1"
+from = ["192.168.1.0/24"]
+to = ["10.0.0.53"]
+proto = "tcp+udp"
+ports = [53]
+
+[[route]]
+in = "wg0"
+out = "eth1"
+from = ["192.168.1.0/24"]
+to = ["10.0.0.10-10.0.0.19"]
+proto = "tcp"
+ports = [443, 80]
+
+# A few peers reach the whole LAN, with a limit on their new connections.
+[[route]]
+in = "wg0"
+out = "eth1"
+from = ["192.168.1.10-192.168.1.20"]
+limit = { rate = "100/second", burst = 200 }
+
+# IPv6 from the tunnel to the Internet.
+[[route]]
+in = "wg0"
+out = "eth0"
+from = ["2001:db8:10::/64"]
+
+# Port forwards on the public address: HTTPS to a LAN web server, and a second SSH port to
+# the router behind it.
+[[dnat]]
+in = "eth0"
+to = "203.0.113.1"
+proto = "tcp"
+port = 443
+dest = "10.0.0.10"
+
+[[dnat]]
+in = "eth0"
+to = "203.0.113.1"
+proto = "tcp"
+port = 2222
+dest = "10.0.0.2"
+dest_port = 22
+
+# DNS sent to any of the gateway's addresses on wg0 goes to the resolver.
+[[dnat]]
+in = "wg0"
+proto = "tcp+udp"
+port = 53
+dest = "10.0.0.53"
+
+# The routes name the addresses after DNAT.
+[[route]]
+in = "eth0"
+out = "eth1"
+to = ["10.0.0.10"]
+proto = "tcp"
+ports = [443]
+
+[[route]]
+in = "eth0"
+out = "eth1"
+to = ["10.0.0.2"]
+proto = "tcp"
+ports = [22]
+
+# The LAN leaves with the public address; tunnel peers reach the LAN with the gateway's,
+# since the LAN does not route the tunnel back.
+[[masquerade]]
+from = ["10.0.0.0/24"]
+out = "eth0"
+
+[[masquerade]]
+from = ["192.168.1.0/24"]
+to = ["10.0.0.53", "10.0.0.10-10.0.0.19"]
+out = "eth1"
